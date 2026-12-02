@@ -1,0 +1,1 @@
+SELECT * FROM BTS_Flight_Project.airporttrafficbalance;
