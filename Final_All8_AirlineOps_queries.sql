@@ -1,4 +1,4 @@
--- Airline Operations Analysis
+-- Airline Carrier Performance Analysis
 -- MySQL 8.0.18 or later for EXPLAIN ANALYZE in Query 8
 USE carrier_performance;
 
@@ -264,28 +264,15 @@ WHERE f.OP_CARRIER_AIRLINE_ID = 19805
 GROUP BY f.FL_DATE
 ORDER BY f.FL_DATE;
 
+-- Run before and after creating index for comparison
+EXPLAIN ANALYZE
+SELECT f.FL_DATE, SUM(f.CANCELLED) AS cancelled
+FROM Flights AS f
+WHERE f.OP_CARRIER_AIRLINE_ID = 19930
+  AND f.FL_DATE BETWEEN '2026-02-01' AND '2026-04-12'
+GROUP BY f.FL_DATE;
+
 -- One-time index setup. Uncomment and run only if the index does not already exist.
 -- CREATE INDEX idx_airline_date ON Flights (OP_CARRIER_AIRLINE_ID, FL_DATE);
 
--- Benchmark baseline. The index must exist for IGNORE INDEX to reference it.
--- Generated query from Tableau.
-EXPLAIN ANALYZE
-SELECT
-    `Flights`.`FL_DATE` AS `FL_DATE`,
-    SUM(`Flights`.`CANCELLED`) AS `sum_CANCELLED_ok`
-FROM `Flights` IGNORE INDEX (idx_airline_date)		# To see how the query runs without created index
-WHERE `Flights`.`FL_DATE` >= DATE('2026-02-01')
-  AND `Flights`.`FL_DATE` <= DATE('2026-04-12')
-  AND `Flights`.`OP_CARRIER_AIRLINE_ID` = 19930
-GROUP BY 1;
 
--- Benchmark with the composite index available to the optimizer.
-EXPLAIN ANALYZE
-SELECT
-    `Flights`.`FL_DATE` AS `FL_DATE`,
-    SUM(`Flights`.`CANCELLED`) AS `sum_CANCELLED_ok`
-FROM `Flights`
-WHERE `Flights`.`FL_DATE` >= DATE('2026-02-01')
-  AND `Flights`.`FL_DATE` <= DATE('2026-04-12')
-  AND `Flights`.`OP_CARRIER_AIRLINE_ID` = 19930
-GROUP BY 1;
