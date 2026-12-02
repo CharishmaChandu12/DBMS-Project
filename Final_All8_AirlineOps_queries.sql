@@ -6,22 +6,36 @@ USE carrier_performance;
 -- Identify high-volume airport pairs with the largest differences in average airborne time between directions.
 -- Use these differences to prioritize reviews of direction-specific schedule assumptions.
 
-WITH r AS (
-    SELECT ORIGIN, DEST, AVG(AIR_TIME) AS avg_air, COUNT(*) AS n
-    FROM staging_flights
-    WHERE CANCELLED = 0 AND DIVERTED = 0
-    GROUP BY ORIGIN, DEST
-    HAVING n > 2000
+WITH directional_times AS (
+    SELECT
+        oa.IATA_CODE AS origin,
+        da.IATA_CODE AS dest,
+        AVG(fp.AIR_TIME) AS avg_air
+    FROM Flights AS f
+    JOIN Routes AS rt
+        ON rt.ROUTE_ID = f.ROUTE_ID
+    JOIN Airports AS oa
+        ON oa.AIRPORT_ID = rt.ORIGIN_AIRPORT_ID
+    JOIN Airports AS da
+        ON da.AIRPORT_ID = rt.DEST_AIRPORT_ID
+    LEFT JOIN FlightPerformance AS fp
+        ON fp.FLIGHT_ID = f.FLIGHT_ID
+    WHERE f.CANCELLED = 0
+      AND f.DIVERTED = 0
+    GROUP BY oa.IATA_CODE, da.IATA_CODE
+    HAVING COUNT(*) > 2000
 )
 SELECT
-    a.ORIGIN AS airport_a,
-    a.DEST AS airport_b,
+    a.origin AS airport_a,
+    a.dest AS airport_b,
     ROUND(a.avg_air) AS a_to_b_min,
     ROUND(b.avg_air) AS b_to_a_min,
     ROUND(a.avg_air - b.avg_air) AS diff_min
-FROM r AS a
-JOIN r AS b ON a.ORIGIN = b.DEST AND a.DEST = b.ORIGIN
-WHERE a.ORIGIN < a.DEST
+FROM directional_times AS a
+JOIN directional_times AS b
+    ON a.origin = b.dest
+   AND a.dest = b.origin
+WHERE a.origin < a.dest
 ORDER BY ABS(a.avg_air - b.avg_air) DESC
 LIMIT 20;
 
@@ -29,18 +43,29 @@ LIMIT 20;
 -- Identify departure hours with the most flight records that have a reported late-aircraft delay field.
 -- Use the share of delay minutes attributable to late aircraft to prioritize turnaround reviews.
 
+WITH delay_by_flight AS (
+    SELECT
+        FLIGHT_ID,
+        SUM(CASE WHEN DELAY_ID = 5 THEN COALESCE(MINUTES, 0) ELSE 0 END)
+            AS late_aircraft_minutes,
+        SUM(MINUTES) AS total_delay_minutes
+    FROM FlightDelay
+    WHERE DELAY_ID BETWEEN 1 AND 5
+    GROUP BY FLIGHT_ID
+)
 SELECT
-    CAST(CRS_DEP_TIME AS UNSIGNED) DIV 100 AS dep_hour,
+    HOUR(fp.CRS_DEP_TIME) AS dep_hour,
     COUNT(*) AS delayed_flights,
     ROUND(
-        100 * SUM(LATE_AIRCRAFT_DELAY) /
-        SUM(CARRIER_DELAY + WEATHER_DELAY + NAS_DELAY + SECURITY_DELAY + LATE_AIRCRAFT_DELAY),
+        100.0 * SUM(d.late_aircraft_minutes)
+        / NULLIF(SUM(d.total_delay_minutes), 0),
         1
     ) AS pct_late_aircraft
-FROM staging_flights
-WHERE LATE_AIRCRAFT_DELAY IS NOT NULL
-GROUP BY dep_hour
-ORDER BY delayed_flights DESC
+FROM FlightPerformance AS fp
+JOIN delay_by_flight AS d
+    ON d.FLIGHT_ID = fp.FLIGHT_ID
+GROUP BY HOUR(fp.CRS_DEP_TIME)
+ORDER BY delayed_flights DESC, dep_hour
 LIMIT 10;
 
 -- Query 3: Monthly Cancellation Trends and Weather Share
@@ -49,46 +74,64 @@ LIMIT 10;
 
 WITH monthly AS (
     SELECT
-        `MONTH`,
+        t.`MONTH`,
         COUNT(*) AS flights,
-        ROUND(100 * AVG(CANCELLED), 2) AS cancel_pct,
+        ROUND(100.0 * AVG(f.CANCELLED), 2) AS cancel_pct,
         ROUND(
-            100 * SUM(CANCELLATION_CODE = 'B') / NULLIF(SUM(CANCELLED), 0),
+            100.0 * SUM(CASE WHEN fp.CANCELLATION_CODE = 'B' THEN 1 ELSE 0 END)
+            / NULLIF(SUM(f.CANCELLED), 0),
             1
         ) AS weather_share_pct
-    FROM staging_flights
-    GROUP BY `MONTH`
+    FROM Flights AS f
+    JOIN TimePeriod AS t
+        ON t.FL_DATE = f.FL_DATE
+    LEFT JOIN FlightPerformance AS fp
+        ON fp.FLIGHT_ID = f.FLIGHT_ID
+    GROUP BY t.`MONTH`
 )
 SELECT
     m.`MONTH`,
     m.flights,
     m.cancel_pct,
     m.weather_share_pct,
-    ROUND(m.cancel_pct - (
-        SELECT p.cancel_pct
-        FROM monthly AS p
-        WHERE p.`MONTH` = m.`MONTH` - 1
-    ), 2) AS mom_change_pts
+    ROUND(m.cancel_pct - p.cancel_pct, 2) AS mom_change_pts
 FROM monthly AS m
+LEFT JOIN monthly AS p
+    ON p.`MONTH` = m.`MONTH` - 1
 ORDER BY m.`MONTH`;
 
 -- Query 4: Route Recovery After Late Departures
 -- Identify routes where flights leaving at least 30 minutes late often arrive less than 15 minutes late.
 -- Compare route recovery rates with the network benchmark to prioritize schedule reviews.
 
+WITH late_flights AS (
+    SELECT
+        f.ROUTE_ID,
+        fp.ARR_DEL15
+    FROM Flights AS f
+    JOIN FlightPerformance AS fp
+        ON fp.FLIGHT_ID = f.FLIGHT_ID
+    WHERE fp.DEP_DELAY >= 30
+      AND f.CANCELLED = 0
+      AND f.DIVERTED = 0
+)
 SELECT
-    ORIGIN,
-    DEST,
+    oa.IATA_CODE AS origin,
+    da.IATA_CODE AS dest,
     COUNT(*) AS late_deps,
-    ROUND(100 * AVG(ARR_DEL15 = 0), 1) AS recovery_pct
-FROM staging_flights
-WHERE DEP_DELAY >= 30 AND CANCELLED = 0 AND DIVERTED = 0
-GROUP BY ORIGIN, DEST
+    ROUND(100.0 * AVG(lf.ARR_DEL15 = 0), 1) AS recovery_pct
+FROM late_flights AS lf
+JOIN Routes AS r
+    ON r.ROUTE_ID = lf.ROUTE_ID
+JOIN Airports AS oa
+    ON oa.AIRPORT_ID = r.ORIGIN_AIRPORT_ID
+JOIN Airports AS da
+    ON da.AIRPORT_ID = r.DEST_AIRPORT_ID
+GROUP BY oa.IATA_CODE, da.IATA_CODE
 HAVING late_deps >= 50
    AND recovery_pct > (
-       SELECT 100 * AVG(ARR_DEL15 = 0)
-       FROM staging_flights
-       WHERE DEP_DELAY >= 30 AND CANCELLED = 0 AND DIVERTED = 0
+       SELECT 100.0 * AVG(ARR_DEL15 = 0)
+       FROM late_flights
    )
 ORDER BY recovery_pct DESC
 LIMIT 5;
