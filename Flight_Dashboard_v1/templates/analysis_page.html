@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ 'Routes & aircraft' if carrier is defined else 'Departures & monthly totals' }} | Airline Dashboard</title>
+  <script defer src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script defer src="{{ url_for('static', filename='analysis_dashboard.js') }}"></script>
+</head>
+<body class="analysis-body">
+<main class="analysis-main">
+  {% include 'analysis_navigation.html' %}
+  <h1>{{ 'Routes & aircraft' if carrier is defined else 'Departures & monthly totals' }}</h1>
+
+  {% macro chart(id, label, size='') %}
+    <div class="analysis-chart {{ size }}"><canvas id="{{ id }}" role="img" aria-label="{{ label }}"></canvas></div>
+  {% endmacro %}
+
+  {% macro state(section) %}
+    {% if section.error %}<p role="status">{{ section.error }}</p>
+    {% elif not section.rows %}<p role="status">No records match this query.</p>{% endif %}
+  {% endmacro %}
+
+  {% if carrier is defined %}
+  <section class="analysis-card">
+    <h2>1. Top 20 Airport Pairs by Difference in Average Airborne Time</h2>
+    <p class="analysis-description">Which airport pairs have the biggest difference in average airborne time between directions?</p>
+    {{ state(sections.routes) }}
+    {% if sections.routes.rows %}{{ chart('route-chart', 'Signed differences in average airborne time by airport pair', 'tall') }}{% endif %}
+  </section>
+  <section class="analysis-card">
+    <h2>2. Aircraft Usage by Airline</h2>
+    <p class="analysis-description">How concentrated are departures among each airline’s most-used aircraft?</p>
+    {{ state(sections.fleet) }}
+    {% if sections.fleet.rows %}
+    <label class="analysis-field">Select airline <select id="fleet-carrier"></select></label>
+    <div class="analysis-split">
+      <div>
+        <h3>Aircraft Usage Concentration</h3>
+        <p class="analysis-description">What share of departures do the most-used aircraft account for?</p>
+        {{ chart('fleet-share', 'Cumulative share of departures by aircraft rank', 'tall') }}
+      </div>
+      <div>
+        <h3>Top 20 Aircraft by Departures</h3>
+        <p class="analysis-description">Which 20 aircraft logged the most departures?</p>
+        {{ chart('fleet-rank', 'Departures by aircraft tail number', 'tall') }}
+      </div>
+    </div>
+    {% endif %}
+  </section>
+  <section class="analysis-card">
+    <h2>3. Total Flights by Airline and Date</h2>
+    <p class="analysis-description">How did daily flight volume vary for the selected airline?</p>
+    <form id="daily-filters" class="analysis-filters" method="get"
+          data-endpoint="{{ url_for('daily_flights') }}">
+      <label class="analysis-field">Airline ID
+        <select name="carrier">
+          {% for id in carriers %}<option value="{{ id }}"{% if id == carrier %} selected{% endif %}>{{ id }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="analysis-field">Start date <input type="date" name="start_date" value="{{ start }}" required></label>
+      <label class="analysis-field">End date <input type="date" name="end_date" value="{{ end }}" required></label>
+      <button type="submit">Apply filters</button>
+    </form>
+    <div class="analysis-split">
+      <div>
+        <p id="daily-status" role="status"{% if sections.daily.rows %} hidden{% endif %}>
+          {%- if sections.daily.error %}{{ sections.daily.error }}
+          {%- elif not sections.daily.rows %}No records match this query.{% endif -%}
+        </p>
+        <div id="daily-plot"{% if not sections.daily.rows %} hidden{% endif %}>
+          {{ chart('daily-chart', 'Daily total flights and cancellations') }}
+        </div>
+      </div>
+      {% if has_image %}
+      <img class="analysis-image" src="{{ url_for('static', filename='composite-index-comparison.png') }}" alt="Composite index performance comparison">
+      {% else %}
+      <div class="analysis-placeholder">Space for the composite index performance image</div>
+      {% endif %}
+    </div>
+  </section>
+  {% else %}
+  <section class="analysis-card">
+    <h2>1. Top 10 Airports by Departures</h2>
+    <p class="analysis-description">Which airports recorded the most departures?</p>
+    {{ state(sections.departures) }}
+    {% if sections.departures.rows %}{{ chart('departures-chart', 'Top ten airports ranked by departures') }}{% endif %}
+  </section>
+  <section class="analysis-card">
+    <h2>2. Monthly Flights, Cancellations, and Diversions</h2>
+    <p class="analysis-description">How did flight totals, cancellations, and diversions vary by month?</p>
+    {{ state(sections.monthly) }}
+    {% if sections.monthly.rows %}
+    {% for row in sections.monthly.rows if row.month_name == 'All Months' %}
+    <p class="analysis-summary">
+      <strong>All Months</strong>
+      <span>{{ '{:,}'.format(row.total_flights) }} flights</span>
+      <span>{{ '{:,}'.format(row.cancelled_flights or 0) }} cancellations</span>
+      <span>{{ '{:,}'.format(row.diverted_flights or 0) }} diversions</span>
+    </p>
+    {% endfor %}
+    {% if sections.monthly.rows | rejectattr('month_name', 'equalto', 'All Months') | list %}
+    {{ chart('monthly-chart', 'Monthly flight totals, cancellations, and diversions') }}
+    {% else %}<p>No monthly records were returned.</p>{% endif %}
+    {% endif %}
+  </section>
+  {% endif %}
+  <p id="chart-unavailable" hidden role="status">Chart.js could not load. Refresh the page once you have an internet connection.</p>
+</main>
+<script id="analysis-data" type="application/json">{{ sections | tojson }}</script>
+</body>
+</html>

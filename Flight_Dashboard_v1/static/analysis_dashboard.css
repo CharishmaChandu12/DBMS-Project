@@ -1,0 +1,40 @@
+.dashboard-nav { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 24px; }
+.dashboard-nav a {
+  padding: 9px 12px; border: 1px solid #53708b; border-radius: 8px;
+  color: #e8edf5; text-decoration: none; font: 600 14px Arial, sans-serif;
+}
+.dashboard-nav a:hover, .dashboard-nav a[aria-current="page"] { background: #2b4865; }
+.analysis-body { margin: 0; background: #171b24; color: #edf3fa; font: 16px Arial, sans-serif; }
+.analysis-main { max-width: 1400px; margin: auto; padding: 28px; }
+.analysis-main h1 { color: #b8d5ec; margin: 0 0 20px; }
+.analysis-card {
+  background: #222936; color: #e8edf5; border: 1px solid #303b4b; border-radius: 12px; padding: 22px;
+  margin-bottom: 18px;
+}
+.analysis-card h2 { margin: 0 0 6px; color: #d8e7f5; font-size: 18px; }
+.analysis-card h3 { margin: 0 0 6px; color: #d8e7f5; font-size: 16px; }
+.analysis-description { color: #aab6c5; font-size: 13px; margin: 0 0 15px; line-height: 1.5; }
+.analysis-chart { position: relative; height: 370px; }
+.analysis-chart.tall { height: 460px; }
+.analysis-split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.analysis-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+.analysis-field { display: inline-flex; flex-direction: column; gap: 6px; margin-bottom: 16px; font-size: 14px; }
+.analysis-field input, .analysis-field select, .analysis-filters button {
+  font: inherit; padding: 8px 10px; border: 1px solid #46546a; border-radius: 6px; background: #171e29; color: #edf3fa;
+  color-scheme: dark;
+}
+.analysis-filters button { background: #2b4865; color: #fff; margin-bottom: 16px; cursor: pointer; }
+.analysis-placeholder {
+  display: grid; place-items: center; padding: 16px; min-height: 260px; text-align: center;
+  border: 1px dashed #667b92; border-radius: 8px; background: #171e29; color: #b9c6d6;
+}
+.analysis-chart:has(> #daily-chart), .analysis-image {
+  width: 100%; height: auto; aspect-ratio: 1902 / 827; min-height: 220px;
+}
+.analysis-image { display: block; object-fit: contain; align-self: start; }
+.analysis-summary { display: flex; flex-wrap: wrap; gap: 10px 22px; background: #171e29; padding: 12px; border-radius: 6px; }
+@media (max-width: 800px) {
+  .analysis-main { padding: 14px; }
+  .analysis-card { padding: 14px; }
+  .analysis-split { grid-template-columns: minmax(0, 1fr); }
+}

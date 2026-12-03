@@ -1,0 +1,10 @@
+<link rel="stylesheet" href="{{ url_for('static', filename='analysis_dashboard.css') }}">
+<nav class="dashboard-nav" aria-label="Dashboard pages">
+  {% for endpoint, label in [
+    ('dashboard', 'Overview'),
+    ('routes_and_aircraft', 'Routes & aircraft'),
+    ('departures_and_monthly', 'Departures & monthly totals')
+  ] %}
+    <a href="{{ url_for(endpoint) }}"{% if request.endpoint == endpoint %} aria-current="page"{% endif %}>{{ label }}</a>
+  {% endfor %}
+</nav>
