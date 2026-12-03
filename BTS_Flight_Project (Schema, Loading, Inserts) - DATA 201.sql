@@ -1,0 +1,854 @@
+CREATE DATABASE BTS_Flight_Project;
+USE BTS_Flight_Project;
+
+-- StagingFlights Table
+CREATE TABLE staging_flights (
+	YEAR VARCHAR(100),
+	QUARTER VARCHAR(100),
+	MONTH VARCHAR(100),
+	DAY_OF_MONTH VARCHAR(100),
+	DAY_OF_WEEK VARCHAR(100),
+	FL_DATE VARCHAR(100),
+	OP_UNIQUE_CARRIER VARCHAR(100),
+	OP_CARRIER_AIRLINE_ID VARCHAR(100),
+	TAIL_NUM VARCHAR(100),
+	OP_CARRIER_FL_NUM VARCHAR(100),
+	ORIGIN_AIRPORT_ID VARCHAR(100),
+	ORIGIN VARCHAR(100),
+	ORIGIN_CITY_NAME VARCHAR(100),
+	ORIGIN_STATE_ABR VARCHAR(100),
+	ORIGIN_STATE_NM VARCHAR(100),
+	DEST_AIRPORT_ID VARCHAR(100),
+	DEST VARCHAR(100),
+	DEST_CITY_NAME VARCHAR(100),
+	DEST_STATE_ABR VARCHAR(100),
+	DEST_STATE_NM VARCHAR(100),
+	CRS_DEP_TIME VARCHAR(100),
+	DEP_TIME VARCHAR(100),
+	DEP_DELAY VARCHAR(100),
+	DEP_DELAY_NEW VARCHAR(100),
+	DEP_DEL15 VARCHAR(100),
+	TAXI_OUT VARCHAR(100),
+	WHEELS_OFF VARCHAR(100),
+	WHEELS_ON VARCHAR(100),
+	TAXI_IN VARCHAR(100),
+	CRS_ARR_TIME VARCHAR(100),
+	ARR_TIME VARCHAR(100),
+	ARR_DELAY VARCHAR(100),
+	ARR_DELAY_NEW VARCHAR(100),
+	ARR_DEL15 VARCHAR(100),
+	CANCELLED VARCHAR(100),
+	CANCELLATION_CODE VARCHAR(100),
+	DIVERTED VARCHAR(100),
+	CRS_ELAPSED_TIME VARCHAR(100),
+	ACTUAL_ELAPSED_TIME VARCHAR(100),
+	AIR_TIME VARCHAR(100),
+	DISTANCE VARCHAR(100),
+	CARRIER_DELAY VARCHAR(100),
+	WEATHER_DELAY VARCHAR(100),
+	NAS_DELAY VARCHAR(100),
+	SECURITY_DELAY VARCHAR(100),
+	LATE_AIRCRAFT_DELAY VARCHAR(100),
+	DIV_AIRPORT_LANDINGS VARCHAR(100),
+	DIV_REACHED_DEST VARCHAR(100),
+	DIV_ACTUAL_ELAPSED_TIME VARCHAR(100),
+	DIV_ARR_DELAY VARCHAR(100),
+	DIV_DISTANCE VARCHAR(100),
+	DIV1_AIRPORT_ID VARCHAR(100),
+	DIV1_TOTAL_GTIME VARCHAR(100),
+	DIV2_AIRPORT_ID VARCHAR(100),
+	DIV2_TOTAL_GTIME VARCHAR(100),
+	DIV3_AIRPORT_ID VARCHAR(100),
+	DIV3_TOTAL_GTIME VARCHAR(100),
+	DIV4_AIRPORT_ID VARCHAR(100),
+	DIV4_TOTAL_GTIME VARCHAR(100),
+	DIV5_AIRPORT_ID VARCHAR(100),
+	DIV5_TOTAL_GTIME VARCHAR(100)
+);
+
+-- Load raw data CSVs for the 6 months
+LOAD DATA LOCAL INFILE '/Users/CharishmaChandu/Downloads/Airline_Project/airline_ontime_2026_01.csv'
+INTO TABLE staging_flights
+FIELDS TERMINATED BY ','
+OPTIONALLY ENCLOSED BY '"'
+LINES TERMINATED BY '\n'
+IGNORE 1 ROWS;
+
+LOAD DATA LOCAL INFILE '/Users/CharishmaChandu/Downloads/Airline_Project/airline_ontime_2026_02.csv'
+INTO TABLE staging_flights
+FIELDS TERMINATED BY ','
+OPTIONALLY ENCLOSED BY '"'
+LINES TERMINATED BY '\n'
+IGNORE 1 ROWS;
+
+LOAD DATA LOCAL INFILE '/Users/CharishmaChandu/Downloads/Airline_Project/airline_ontime_2026_03.csv'
+INTO TABLE staging_flights
+FIELDS TERMINATED BY ','
+OPTIONALLY ENCLOSED BY '"'
+LINES TERMINATED BY '\n'
+IGNORE 1 ROWS;
+
+LOAD DATA LOCAL INFILE '/Users/CharishmaChandu/Downloads/Airline_Project/airline_ontime_2026_04.csv'
+INTO TABLE staging_flights
+FIELDS TERMINATED BY ','
+OPTIONALLY ENCLOSED BY '"'
+LINES TERMINATED BY '\n'
+IGNORE 1 ROWS;
+
+LOAD DATA LOCAL INFILE '/Users/CharishmaChandu/Downloads/Airline_Project/airline_ontime_2026_05.csv'
+INTO TABLE staging_flights
+FIELDS TERMINATED BY ','
+OPTIONALLY ENCLOSED BY '"'
+LINES TERMINATED BY '\n'
+IGNORE 1 ROWS;
+
+LOAD DATA LOCAL INFILE '/Users/CharishmaChandu/Downloads/Airline_Project/airline_ontime_2026_06.csv'
+INTO TABLE staging_flights
+FIELDS TERMINATED BY ','
+OPTIONALLY ENCLOSED BY '"'
+LINES TERMINATED BY '\n'
+IGNORE 1 ROWS;
+
+-- data import validation for staging table
+SELECT COUNT(*) AS total_records
+FROM staging_flights;
+
+SELECT MONTH, COUNT(*) AS row_count
+FROM staging_flights
+GROUP BY MONTH
+ORDER BY CAST(MONTH AS UNSIGNED);
+
+
+-- =========================================================
+-- Creating the 13 tables:
+-- =========================================================
+
+
+CREATE TABLE States (
+	STATE_ABR VARCHAR(10) PRIMARY KEY,
+	STATE_NM VARCHAR(50) NOT NULL
+);
+CREATE TABLE AirportNames (
+	AIRPORT_ID INT PRIMARY KEY,
+	NAME VARCHAR(500) NOT NULL
+)
+CHARACTER SET utf8mb4
+COLLATE utf8mb4_unicode_ci;
+CREATE TABLE AirlineNames (
+    	OP_CARRIER_AIRLINE_ID INT PRIMARY KEY,
+NAME VARCHAR(150) NOT NULL
+);
+CREATE TABLE DelayTypes (
+	DELAY_ID TINYINT PRIMARY KEY,
+	NAME VARCHAR(50) NOT NULL
+);
+CREATE TABLE CancellationReasons (
+	CANCELLATION_CODE CHAR(1) PRIMARY KEY,
+	DESCRIPTION VARCHAR(50) NOT NULL
+);
+CREATE TABLE TimePeriod(
+	FL_DATE DATE PRIMARY KEY,
+	YEAR SMALLINT NOT NULL,
+	QUARTER TINYINT NOT NULL,
+	MONTH TINYINT NOT NULL,
+	DAY_OF_MONTH TINYINT NOT NULL,
+	DAY_OF_WEEK TINYINT NOT NULL
+);
+CREATE TABLE Airlines(
+              OP_CARRIER_AIRLINE_ID INT PRIMARY KEY,
+              OP_UNIQUE_CARRIER CHAR(2) NOT NULL
+);
+CREATE TABLE Airports(
+AIRPORT_ID INT PRIMARY KEY,
+IATA_CODE CHAR(3),
+CITY_NAME VARCHAR(100),
+STATE_ABR VARCHAR(10) NOT NULL,
+FOREIGN KEY (STATE_ABR) REFERENCES States(STATE_ABR)
+);
+CREATE TABLE Routes(
+ROUTE_ID INT AUTO_INCREMENT PRIMARY KEY,
+ORIGIN_AIRPORT_ID INT,
+DEST_AIRPORT_ID INT,
+DISTANCE INT,
+FOREIGN KEY (ORIGIN_AIRPORT_ID) REFERENCES Airports(AIRPORT_ID),
+FOREIGN KEY (DEST_AIRPORT_ID) REFERENCES Airports(AIRPORT_ID)
+);
+
+CREATE TABLE Flights(
+FLIGHT_ID INT AUTO_INCREMENT PRIMARY KEY,
+OP_CARRIER_FL_NUM INT,
+TAIL_NUM VARCHAR(30),
+OP_CARRIER_AIRLINE_ID INT,
+ROUTE_ID INT,
+FL_DATE DATE NOT NULL,
+CANCELLED TINYINT,
+DIVERTED TINYINT,
+FOREIGN KEY (ROUTE_ID) REFERENCES Routes(ROUTE_ID),
+FOREIGN KEY (FL_DATE) REFERENCES TimePeriod(FL_DATE),
+FOREIGN KEY (OP_CARRIER_AIRLINE_ID) REFERENCES Airlines(OP_CARRIER_AIRLINE_ID)
+
+);
+CREATE TABLE FlightPerformance(
+FLIGHT_ID INT PRIMARY KEY,
+CRS_DEP_TIME TIME,
+DEP_TIME TIME,
+DEP_DELAY INT,
+DEP_DELAY_NEW INT,
+DEP_DEL15 TINYINT,
+TAXI_OUT SMALLINT,
+WHEELS_OFF TIME,
+WHEELS_ON  TIME,
+TAXI_IN SMALLINT,
+CRS_ARR_TIME TIME,
+ARR_TIME TIME,
+ARR_DELAY INT,
+ARR_DELAY_NEW INT,
+ARR_DEL15 TINYINT,
+CRS_ELAPSED_TIME INT,
+ACTUAL_ELAPSED_TIME INT,
+AIR_TIME INT,
+CANCELLATION_CODE CHAR(1),
+DIV_AIRPORT_LANDINGS TINYINT,
+DIV_REACHED_DEST TINYINT,
+DIV_ACTUAL_ELAPSED_TIME INT,
+DIV_ARR_DELAY INT,
+DIV_DISTANCE INT,
+FOREIGN KEY (FLIGHT_ID) REFERENCES Flights(FLIGHT_ID),
+FOREIGN KEY (CANCELLATION_CODE) REFERENCES CancellationReasons(CANCELLATION_CODE)
+);
+ 
+CREATE TABLE FlightDiversion(
+FLIGHT_ID INT NOT NULL,
+DIVERSION_NUMBER TINYINT NOT NULL,
+DIV_AIRPORT_ID INT NOT NULL,
+DIV_TOTAL_GTIME SMALLINT,
+PRIMARY KEY(FLIGHT_ID, DIVERSION_NUMBER),
+FOREIGN KEY (FLIGHT_ID) REFERENCES Flights(FLIGHT_ID),
+FOREIGN KEY (DIV_AIRPORT_ID) REFERENCES Airports(AIRPORT_ID)
+); 
+CREATE TABLE FlightDelay(
+FLIGHT_ID INT NOT NULL,
+DELAY_ID TINYINT NOT NULL,
+MINUTES INT,
+PRIMARY KEY (FLIGHT_ID,DELAY_ID),
+FOREIGN KEY (FLIGHT_ID) REFERENCES Flights(FLIGHT_ID),
+FOREIGN KEY (DELAY_ID) REFERENCES DelayTypes(DELAY_ID)
+);
+
+-- =========================================================
+-- Inserting the data into the 13 tables:
+-- =========================================================
+
+
+-- load the AirportNames table
+SHOW GLOBAL VARIABLES LIKE 'local_infile';
+SET GLOBAL local_infile = 1;
+
+LOAD DATA LOCAL INFILE '/Users/CharishmaChandu/Downloads/Airline_Project/AirportNames.csv'
+INTO TABLE AirportNames
+CHARACTER SET utf8mb4
+FIELDS TERMINATED BY ','
+OPTIONALLY ENCLOSED BY '"'
+LINES TERMINATED BY '\r\n'
+IGNORE 1 ROWS;
+
+
+ALTER TABLE staging_flights
+ADD COLUMN staging_id INT NOT NULL AUTO_INCREMENT PRIMARY KEY FIRST;
+
+-- =========================================================
+-- 1. TIME PERIOD
+-- =========================================================
+
+INSERT INTO TimePeriod (
+    FL_DATE,
+    YEAR,
+    QUARTER,
+    MONTH,
+    DAY_OF_MONTH,
+    DAY_OF_WEEK
+)
+SELECT DISTINCT
+    STR_TO_DATE(TRIM(FL_DATE), '%c/%e/%Y %h:%i:%s %p'),
+    YEAR,
+    QUARTER,
+    MONTH,
+    DAY_OF_MONTH,
+    DAY_OF_WEEK
+FROM staging_flights
+WHERE FL_DATE IS NOT NULL
+  AND TRIM(FL_DATE) <> '';
+
+-- =========================================================
+-- 2. AIRLINES
+-- =========================================================
+
+INSERT INTO Airlines (
+    OP_CARRIER_AIRLINE_ID,
+    OP_UNIQUE_CARRIER
+)
+SELECT DISTINCT
+    OP_CARRIER_AIRLINE_ID,
+    OP_UNIQUE_CARRIER
+FROM staging_flights
+WHERE OP_CARRIER_AIRLINE_ID IS NOT NULL
+  AND OP_UNIQUE_CARRIER IS NOT NULL;
+  
+-- =========================================================
+-- 3. AIRPORTS
+-- =========================================================
+
+INSERT INTO Airports (
+    AIRPORT_ID,
+    IATA_CODE,
+    CITY_NAME,
+    STATE_ABR
+)
+SELECT
+    AIRPORT_ID,
+    IATA_CODE,
+    CITY_NAME,
+    STATE_ABR
+FROM (
+    SELECT
+        ORIGIN_AIRPORT_ID AS AIRPORT_ID,
+        ORIGIN AS IATA_CODE,
+        LEFT(
+            ORIGIN_CITY_NAME,
+            CHAR_LENGTH(ORIGIN_CITY_NAME) - 4
+        ) AS CITY_NAME,
+        ORIGIN_STATE_ABR AS STATE_ABR
+    FROM staging_flights
+    WHERE ORIGIN_AIRPORT_ID IS NOT NULL
+      AND ORIGIN_STATE_ABR IS NOT NULL
+
+    UNION ALL
+
+    SELECT
+        DEST_AIRPORT_ID AS AIRPORT_ID,
+        DEST AS IATA_CODE,
+        LEFT(
+            DEST_CITY_NAME,
+            CHAR_LENGTH(DEST_CITY_NAME) - 4
+        ) AS CITY_NAME,
+        DEST_STATE_ABR AS STATE_ABR
+    FROM staging_flights
+    WHERE DEST_AIRPORT_ID IS NOT NULL
+      AND DEST_STATE_ABR IS NOT NULL
+) AS airport_data
+GROUP BY
+    AIRPORT_ID,
+    IATA_CODE,
+    CITY_NAME,
+    STATE_ABR;
+    
+-- =========================================================
+-- 4. ROUTES
+-- =========================================================
+
+INSERT INTO Routes (
+    ORIGIN_AIRPORT_ID,
+    DEST_AIRPORT_ID,
+    DISTANCE
+)
+SELECT DISTINCT
+    ORIGIN_AIRPORT_ID,
+    DEST_AIRPORT_ID,
+    DISTANCE
+FROM staging_flights
+WHERE ORIGIN_AIRPORT_ID IS NOT NULL
+  AND DEST_AIRPORT_ID IS NOT NULL
+  AND DISTANCE IS NOT NULL;
+  
+WITH s AS (
+    SELECT
+        ORIGIN_AIRPORT_ID,
+        DEST_AIRPORT_ID,
+        DISTANCE,
+        COUNT(*) AS total_travel_num
+    FROM staging_flights
+    WHERE ORIGIN_AIRPORT_ID IS NOT NULL
+      AND DEST_AIRPORT_ID IS NOT NULL
+      AND DISTANCE IS NOT NULL
+    GROUP BY
+        ORIGIN_AIRPORT_ID,
+        DEST_AIRPORT_ID,
+        DISTANCE
+)
+SELECT COUNT(*) AS unique_routes
+FROM s;
+
+-- =========================================================
+-- 5. FLIGHTS
+-- =========================================================
+
+INSERT INTO Flights (
+    FLIGHT_ID,
+    OP_CARRIER_FL_NUM,
+    TAIL_NUM,
+    OP_CARRIER_AIRLINE_ID,
+    ROUTE_ID,
+    FL_DATE,
+    CANCELLED,
+    DIVERTED
+)
+SELECT
+    s.staging_id,
+    s.OP_CARRIER_FL_NUM,
+    s.TAIL_NUM,
+    s.OP_CARRIER_AIRLINE_ID,
+    r.ROUTE_ID,
+    s.FL_DATE,
+    s.CANCELLED,
+    s.DIVERTED
+FROM (
+    SELECT
+        staging_id,
+        OP_CARRIER_FL_NUM,
+        TAIL_NUM,
+        OP_CARRIER_AIRLINE_ID,
+        ORIGIN_AIRPORT_ID,
+        DEST_AIRPORT_ID,
+        DISTANCE,
+        STR_TO_DATE(
+            TRIM(FL_DATE),
+            '%c/%e/%Y %h:%i:%s %p'
+        ) AS FL_DATE,
+        CANCELLED,
+        DIVERTED
+    FROM staging_flights
+) AS s
+LEFT JOIN Routes r
+    ON s.ORIGIN_AIRPORT_ID = r.ORIGIN_AIRPORT_ID
+   AND s.DEST_AIRPORT_ID = r.DEST_AIRPORT_ID
+   AND s.DISTANCE = r.DISTANCE
+WHERE s.FL_DATE IS NOT NULL;
+
+-- =========================================================
+-- 6. FLIGHT PERFORMANCE
+-- =========================================================
+
+INSERT INTO FlightPerformance (
+    FLIGHT_ID,
+    CRS_DEP_TIME,
+    DEP_TIME,
+    DEP_DELAY,
+    DEP_DELAY_NEW,
+    DEP_DEL15,
+    TAXI_OUT,
+    WHEELS_OFF,
+    WHEELS_ON,
+    TAXI_IN,
+    CRS_ARR_TIME,
+    ARR_TIME,
+    ARR_DELAY,
+    ARR_DELAY_NEW,
+    ARR_DEL15,
+    CRS_ELAPSED_TIME,
+    ACTUAL_ELAPSED_TIME,
+    AIR_TIME,
+    CANCELLATION_CODE,
+    DIV_AIRPORT_LANDINGS,
+    DIV_REACHED_DEST,
+    DIV_ACTUAL_ELAPSED_TIME,
+    DIV_ARR_DELAY,
+    DIV_DISTANCE
+)
+SELECT
+    s.staging_id,
+
+    CASE
+        WHEN NULLIF(TRIM(s.CRS_DEP_TIME), '') IS NULL THEN NULL
+        WHEN TRIM(s.CRS_DEP_TIME) = '2400' THEN '00:00:00'
+        ELSE MAKETIME(
+            FLOOR(CAST(s.CRS_DEP_TIME AS UNSIGNED) / 100),
+            MOD(CAST(s.CRS_DEP_TIME AS UNSIGNED), 100),
+            0
+        )
+    END,
+
+    CASE
+        WHEN NULLIF(TRIM(s.DEP_TIME), '') IS NULL THEN NULL
+        WHEN TRIM(s.DEP_TIME) = '2400' THEN '00:00:00'
+        ELSE MAKETIME(
+            FLOOR(CAST(s.DEP_TIME AS UNSIGNED) / 100),
+            MOD(CAST(s.DEP_TIME AS UNSIGNED), 100),
+            0
+        )
+    END,
+
+    NULLIF(TRIM(s.DEP_DELAY), ''),
+    NULLIF(TRIM(s.DEP_DELAY_NEW), ''),
+    NULLIF(TRIM(s.DEP_DEL15), ''),
+    NULLIF(TRIM(s.TAXI_OUT), ''),
+
+    CASE
+        WHEN NULLIF(TRIM(s.WHEELS_OFF), '') IS NULL THEN NULL
+        WHEN TRIM(s.WHEELS_OFF) = '2400' THEN '00:00:00'
+        ELSE MAKETIME(
+            FLOOR(CAST(s.WHEELS_OFF AS UNSIGNED) / 100),
+            MOD(CAST(s.WHEELS_OFF AS UNSIGNED), 100),
+            0
+        )
+    END,
+
+    CASE
+        WHEN NULLIF(TRIM(s.WHEELS_ON), '') IS NULL THEN NULL
+        WHEN TRIM(s.WHEELS_ON) = '2400' THEN '00:00:00'
+        ELSE MAKETIME(
+            FLOOR(CAST(s.WHEELS_ON AS UNSIGNED) / 100),
+            MOD(CAST(s.WHEELS_ON AS UNSIGNED), 100),
+            0
+        )
+    END,
+
+    NULLIF(TRIM(s.TAXI_IN), ''),
+
+    CASE
+        WHEN NULLIF(TRIM(s.CRS_ARR_TIME), '') IS NULL THEN NULL
+        WHEN TRIM(s.CRS_ARR_TIME) = '2400' THEN '00:00:00'
+        ELSE MAKETIME(
+            FLOOR(CAST(s.CRS_ARR_TIME AS UNSIGNED) / 100),
+            MOD(CAST(s.CRS_ARR_TIME AS UNSIGNED), 100),
+            0
+        )
+    END,
+
+    CASE
+        WHEN NULLIF(TRIM(s.ARR_TIME), '') IS NULL THEN NULL
+        WHEN TRIM(s.ARR_TIME) = '2400' THEN '00:00:00'
+        ELSE MAKETIME(
+            FLOOR(CAST(s.ARR_TIME AS UNSIGNED) / 100),
+            MOD(CAST(s.ARR_TIME AS UNSIGNED), 100),
+            0
+        )
+    END,
+
+    NULLIF(TRIM(s.ARR_DELAY), ''),
+    NULLIF(TRIM(s.ARR_DELAY_NEW), ''),
+    NULLIF(TRIM(s.ARR_DEL15), ''),
+    NULLIF(TRIM(s.CRS_ELAPSED_TIME), ''),
+    NULLIF(TRIM(s.ACTUAL_ELAPSED_TIME), ''),
+    NULLIF(TRIM(s.AIR_TIME), ''),
+    NULLIF(TRIM(s.CANCELLATION_CODE), ''),
+    NULLIF(TRIM(s.DIV_AIRPORT_LANDINGS), ''),
+	NULLIF(TRIM(s.DIV_REACHED_DEST), ''),
+	NULLIF(TRIM(s.DIV_ACTUAL_ELAPSED_TIME), ''),
+	NULLIF(TRIM(s.DIV_ARR_DELAY), ''),
+	NULLIF(TRIM(s.DIV_DISTANCE), '')
+
+FROM staging_flights s
+JOIN Flights f
+    ON s.staging_id = f.FLIGHT_ID;
+    
+-- =========================================================
+-- 7. IDENTIFY ADDITIONAL DIVERSION AIRPORTS
+-- =========================================================
+
+SELECT DISTINCT
+    d.DIV_AIRPORT_ID,
+    an.NAME
+FROM (
+    SELECT DIV1_AIRPORT_ID AS DIV_AIRPORT_ID
+    FROM staging_flights
+
+    UNION
+
+    SELECT DIV2_AIRPORT_ID
+    FROM staging_flights
+
+    UNION
+
+    SELECT DIV3_AIRPORT_ID
+    FROM staging_flights
+
+    UNION
+
+    SELECT DIV4_AIRPORT_ID
+    FROM staging_flights
+
+    UNION
+
+    SELECT DIV5_AIRPORT_ID
+    FROM staging_flights
+) d
+LEFT JOIN Airports a
+    ON d.DIV_AIRPORT_ID = a.AIRPORT_ID
+JOIN AirportNames an
+    ON d.DIV_AIRPORT_ID = an.AIRPORT_ID
+WHERE d.DIV_AIRPORT_ID IS NOT NULL
+  AND a.AIRPORT_ID IS NULL;
+  
+-- =========================================================
+-- 8. FLIGHT DIVERSION
+-- =========================================================
+
+
+INSERT INTO FlightDiversion (
+    FLIGHT_ID,
+    DIVERSION_NUMBER,
+    DIV_AIRPORT_ID,
+    DIV_TOTAL_GTIME
+)
+
+SELECT
+    staging_id,
+    1,
+    CAST(TRIM(DIV1_AIRPORT_ID) AS UNSIGNED),
+    NULLIF(TRIM(DIV1_TOTAL_GTIME), '')
+FROM staging_flights
+WHERE NULLIF(TRIM(DIV1_AIRPORT_ID), '') IS NOT NULL
+
+UNION ALL
+
+SELECT
+    staging_id,
+    2,
+    CAST(TRIM(DIV2_AIRPORT_ID) AS UNSIGNED),
+    NULLIF(TRIM(DIV2_TOTAL_GTIME), '')
+FROM staging_flights
+WHERE NULLIF(TRIM(DIV2_AIRPORT_ID), '') IS NOT NULL
+
+UNION ALL
+
+SELECT
+    staging_id,
+    3,
+    CAST(TRIM(DIV3_AIRPORT_ID) AS UNSIGNED),
+    NULLIF(TRIM(DIV3_TOTAL_GTIME), '')
+FROM staging_flights
+WHERE NULLIF(TRIM(DIV3_AIRPORT_ID), '') IS NOT NULL
+
+UNION ALL
+
+SELECT
+    staging_id,
+    4,
+    CAST(TRIM(DIV4_AIRPORT_ID) AS UNSIGNED),
+    NULLIF(TRIM(DIV4_TOTAL_GTIME), '')
+FROM staging_flights
+WHERE NULLIF(TRIM(DIV4_AIRPORT_ID), '') IS NOT NULL
+
+UNION ALL
+
+SELECT
+    staging_id,
+    5,
+    CAST(TRIM(DIV5_AIRPORT_ID) AS UNSIGNED),
+    NULLIF(TRIM(DIV5_TOTAL_GTIME), '')
+FROM staging_flights
+WHERE NULLIF(TRIM(DIV5_AIRPORT_ID), '') IS NOT NULL;
+
+
+SELECT DISTINCT
+    CAST(TRIM(s.DIV1_AIRPORT_ID) AS UNSIGNED) AS missing_airport_id
+FROM staging_flights s
+LEFT JOIN Airports a
+    ON CAST(TRIM(s.DIV1_AIRPORT_ID) AS UNSIGNED) = a.AIRPORT_ID
+WHERE NULLIF(TRIM(s.DIV1_AIRPORT_ID), '') IS NOT NULL
+  AND a.AIRPORT_ID IS NULL
+
+UNION
+
+SELECT DISTINCT
+    CAST(TRIM(s.DIV2_AIRPORT_ID) AS UNSIGNED)
+FROM staging_flights s
+LEFT JOIN Airports a
+    ON CAST(TRIM(s.DIV2_AIRPORT_ID) AS UNSIGNED) = a.AIRPORT_ID
+WHERE NULLIF(TRIM(s.DIV2_AIRPORT_ID), '') IS NOT NULL
+  AND a.AIRPORT_ID IS NULL
+
+UNION
+
+SELECT DISTINCT
+    CAST(TRIM(s.DIV3_AIRPORT_ID) AS UNSIGNED)
+FROM staging_flights s
+LEFT JOIN Airports a
+    ON CAST(TRIM(s.DIV3_AIRPORT_ID) AS UNSIGNED) = a.AIRPORT_ID
+WHERE NULLIF(TRIM(s.DIV3_AIRPORT_ID), '') IS NOT NULL
+  AND a.AIRPORT_ID IS NULL
+
+UNION
+
+SELECT DISTINCT
+    CAST(TRIM(s.DIV4_AIRPORT_ID) AS UNSIGNED)
+FROM staging_flights s
+LEFT JOIN Airports a
+    ON CAST(TRIM(s.DIV4_AIRPORT_ID) AS UNSIGNED) = a.AIRPORT_ID
+WHERE NULLIF(TRIM(s.DIV4_AIRPORT_ID), '') IS NOT NULL
+  AND a.AIRPORT_ID IS NULL
+
+UNION
+
+SELECT DISTINCT
+    CAST(TRIM(s.DIV5_AIRPORT_ID) AS UNSIGNED)
+FROM staging_flights s
+LEFT JOIN Airports a
+    ON CAST(TRIM(s.DIV5_AIRPORT_ID) AS UNSIGNED) = a.AIRPORT_ID
+WHERE NULLIF(TRIM(s.DIV5_AIRPORT_ID), '') IS NOT NULL
+  AND a.AIRPORT_ID IS NULL;
+
+SELECT *
+FROM AirportNames
+WHERE AIRPORT_ID IN (
+    10194, 16101, 14288, 14293, 11719,
+    13605, 14098, 13829, 16042, 11090
+);
+
+INSERT INTO States (STATE_ABR, STATE_NM)
+VALUES
+('BS', 'Bahamas'),
+('DO', 'Dominican Republic');
+INSERT INTO Airports (
+    AIRPORT_ID,
+    IATA_CODE,
+    CITY_NAME,
+    STATE_ABR
+)
+VALUES
+(10194, NULL, 'Fort Worth', 'TX'),
+(11090, NULL, 'Waco', 'TX'),
+(11719, NULL, 'Loveland', 'CO'),
+(13605, NULL, 'Nassau', 'BS'),
+(13829, NULL, 'Ogden', 'UT'),
+(14098, NULL, 'Newport News', 'VA'),
+(14288, NULL, 'Pueblo', 'CO'),
+(14293, NULL, 'Punta Cana', 'DO'),
+(16042, NULL, 'Edmonton', 'AB'),
+(16101, NULL, 'Yakima', 'WA');
+
+SELECT *
+FROM Airports
+WHERE AIRPORT_ID IN (
+    10194, 11090, 11719, 13605, 13829,
+    14098, 14288, 14293, 16042, 16101
+)
+ORDER BY AIRPORT_ID;
+-- =========================================================
+-- 9. FLIGHT DELAY
+-- =========================================================
+
+
+INSERT INTO FlightDelay (
+    FLIGHT_ID,
+    DELAY_ID,
+    MINUTES
+)
+
+SELECT
+    staging_id,
+    1,
+    CAST(CAST(TRIM(CARRIER_DELAY) AS DECIMAL(10,2)) AS UNSIGNED)
+FROM staging_flights
+WHERE NULLIF(TRIM(CARRIER_DELAY), '') IS NOT NULL
+
+UNION ALL
+
+SELECT
+    staging_id,
+    2,
+    CAST(CAST(TRIM(WEATHER_DELAY) AS DECIMAL(10,2)) AS UNSIGNED)
+FROM staging_flights
+WHERE NULLIF(TRIM(WEATHER_DELAY), '') IS NOT NULL
+
+UNION ALL
+
+SELECT
+    staging_id,
+    3,
+    CAST(CAST(TRIM(NAS_DELAY) AS DECIMAL(10,2)) AS UNSIGNED)
+FROM staging_flights
+WHERE NULLIF(TRIM(NAS_DELAY), '') IS NOT NULL
+
+UNION ALL
+
+SELECT
+    staging_id,
+    4,
+    CAST(CAST(TRIM(SECURITY_DELAY) AS DECIMAL(10,2)) AS UNSIGNED)
+FROM staging_flights
+WHERE NULLIF(TRIM(SECURITY_DELAY), '') IS NOT NULL
+
+UNION ALL
+
+SELECT
+    staging_id,
+    5,
+    CAST(CAST(TRIM(LATE_AIRCRAFT_DELAY) AS DECIMAL(10,2)) AS UNSIGNED)
+FROM staging_flights
+WHERE NULLIF(TRIM(LATE_AIRCRAFT_DELAY), '') IS NOT NULL;
+
+
+
+-- =========================================================
+-- 10. DELETE ZERO-MINUTE DELAYS
+-- =========================================================
+-- didn't do this yet.
+DELETE FROM FlightDelay
+WHERE MINUTES = 0;
+
+-- =========================================================
+-- VALIDATE INSERTED RECORDS
+-- =========================================================
+SELECT 'TimePeriod' AS table_name, COUNT(*) AS total_rows
+FROM TimePeriod
+
+UNION ALL
+
+SELECT 'Airlines', COUNT(*)
+FROM Airlines
+
+UNION ALL
+
+SELECT 'AirlineNames', COUNT(*)
+FROM AirlineNames
+
+UNION ALL
+
+SELECT 'States', COUNT(*)
+FROM States
+
+UNION ALL
+
+SELECT 'Airports', COUNT(*)
+FROM Airports
+
+UNION ALL
+
+SELECT 'AirportNames', COUNT(*)
+FROM AirportNames
+
+UNION ALL
+
+SELECT 'Routes', COUNT(*)
+FROM Routes
+
+UNION ALL
+
+SELECT 'Flights', COUNT(*)
+FROM Flights
+
+UNION ALL
+
+SELECT 'FlightPerformance', COUNT(*)
+FROM FlightPerformance
+
+UNION ALL
+
+SELECT 'CancellationReasons', COUNT(*)
+FROM CancellationReasons
+
+UNION ALL
+
+SELECT 'DelayTypes', COUNT(*)
+FROM DelayTypes
+
+UNION ALL
+
+SELECT 'FlightDiversion', COUNT(*)
+FROM FlightDiversion
+
+UNION ALL
+
+SELECT 'FlightDelay', COUNT(*)
+FROM FlightDelay;
