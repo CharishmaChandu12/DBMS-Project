@@ -1,0 +1,8 @@
+month_name,total_flights,cancelled_flights,diverted_flights
+January,544003,25635,1146
+February,515037,11605,1036
+March,612102,17766,2080
+April,597919,5402,1311
+May,611735,5655,1734
+June,607577,10019,2363
+"All Months",3488373,76082,9670
